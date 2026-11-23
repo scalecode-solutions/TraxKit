@@ -22,7 +22,10 @@ enum LabServer: String, CaseIterable, Identifiable, Sendable {
     var traxBaseURL: URL {
         switch self {
         case .production: URL(string: "https://trax.mvchat.app")!
-        case .local:      URL(string: "http://localhost:6091")!
+        // LAB_TRAX_BASE points the local Lab at another mvTrax (a throwaway
+        // one for tests); unset, the usual local port.
+        case .local:      ProcessInfo.processInfo.environment["LAB_TRAX_BASE"].flatMap(URL.init(string:))
+                              ?? URL(string: "http://localhost:6091")!
         }
     }
 }

@@ -71,6 +71,9 @@ struct TraxPersonCardContent: View {
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
+            if personID != engine.currentUserID {
+                TraxHostPresenceLine(personID: personID, font: .caption)
+            }
         }
     }
 

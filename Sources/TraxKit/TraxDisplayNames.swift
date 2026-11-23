@@ -27,13 +27,18 @@ public struct TraxDisplayNames: Sendable {
 }
 
 extension EnvironmentValues {
-    @Entry var traxDisplayNames: TraxDisplayNames = .directory
+    /// The host's names, read from `traxHostPeople` (one path inside the kit).
+    var traxDisplayNames: TraxDisplayNames {
+        get { TraxDisplayNames(traxHostPeople.name) }
+        set { traxHostPeople.name = newValue.resolve }
+    }
 }
 
 public extension View {
     /// Name people in the kit's views as the host does. The closure runs while
     /// a view draws, so reading observable host state there keeps names live.
+    /// Sets only the name of `traxHostPeople`; `.traxHostPeople(_:)` sets all.
     func traxDisplayNames(_ name: @escaping @MainActor @Sendable (UUID) -> String?) -> some View {
-        environment(\.traxDisplayNames, TraxDisplayNames(name))
+        transformEnvironment(\.traxHostPeople) { $0.name = name }
     }
 }

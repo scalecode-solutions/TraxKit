@@ -25,9 +25,10 @@ extension View {
     }
 }
 
-/// Member avatar — renders the base64 thumbnail synced from the social-graph
-/// people directory (`TraxContact.avatar` / `ContactEntity.avatar`), with an
-/// initials-circle fallback. Decoded once per person and cached.
+/// Member avatar: the host's photo when it draws one (`traxHostPeople.avatar`),
+/// else the base64 thumbnail synced from the people directory
+/// (`TraxContact.avatar` / `ContactEntity.avatar`), else an initials circle.
+/// The directory's thumbnail is decoded once per person and cached.
 public struct TraxAvatar: View {
     let id: UUID?
     let name: String?
@@ -35,6 +36,7 @@ public struct TraxAvatar: View {
     var size: CGFloat = 40
 
     @State private var image: UIImage?
+    @Environment(\.traxHostPeople) private var host
 
     public init(id: UUID?, name: String?, avatarBase64: String?, size: CGFloat = 40) {
         self.id = id; self.name = name; self.avatarBase64 = avatarBase64; self.size = size
@@ -42,7 +44,12 @@ public struct TraxAvatar: View {
 
     public var body: some View {
         Group {
-            if let image {
+            // The host's own photo first (it draws it from its own cache, so
+            // nothing is decoded or read here), then the directory's, then
+            // initials.
+            if let id, let hosted = host.avatar(id, size) {
+                hosted.scaledToFill()
+            } else if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 // Initials on a wash of the host's tint. The text is .primary,

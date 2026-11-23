@@ -69,6 +69,11 @@ enum LabLaunch {
     static var nickname: String? {
         ProcessInfo.processInfo.environment["LAB_NICKNAME"].flatMap { $0.isEmpty ? nil : $0 }
     }
+    /// LAB_HOST_PEOPLE=1: the Lab acts as a host that also draws LAB_FRIEND's
+    /// photo and knows their presence (LAB_PRESENCE=active|background|away|none),
+    /// through `traxHostPeople`. Me → Host people turns it off or renames them.
+    static var hostPeople: Bool { ProcessInfo.processInfo.environment["LAB_HOST_PEOPLE"] == "1" }
+    static var presence: String { ProcessInfo.processInfo.environment["LAB_PRESENCE"] ?? "away" }
     /// LAB_START=chats opens on the conversation, LAB_START=me on settings.
     static var startTab: LabTab {
         switch ProcessInfo.processInfo.environment["LAB_START"] {
@@ -92,6 +97,7 @@ struct TraxLabHost: View {
     let signOut: () -> Void
     @State private var session: LabSession
     @State private var tab: LabTab = LabLaunch.startTab
+    @State private var hostPeople = LabHostPeople()
     @Environment(\.scenePhase) private var phase
 
     init(userID: UUID, server: LabServer, tokenProvider: @escaping @Sendable () async -> String?,
@@ -128,6 +134,14 @@ struct TraxLabHost: View {
             // The kit's own settings, hosted the way a chat app's settings would.
             NavigationStack {
                 TraxSettingsView(engine: session.engine) {
+                    if LabLaunch.hostPeople {
+                        Section("Host people") {
+                            Toggle("Host people", isOn: Binding(get: { hostPeople.enabled }, set: { hostPeople.enabled = $0 }))
+                                .accessibilityIdentifier("lab.host.toggle")
+                            Button("Rename friend") { hostPeople.rename() }
+                                .accessibilityIdentifier("lab.host.rename")
+                        }
+                    }
                     Section("Account") {
                         LabeledContent("Server", value: server.rawValue)
                         Button("Sign out", role: .destructive) { endSession() }
@@ -138,9 +152,7 @@ struct TraxLabHost: View {
             .tag(LabTab.me)
         }
         .tint(.tardisBlue)
-        .traxDisplayNames { [friend = LabLaunch.friend, nickname = LabLaunch.nickname] id in
-            id == friend ? nickname : nil
-        }
+        .modifier(LabHostPeopleModifier(model: hostPeople))
         .onAppear { session.start() }
         .onDisappear { session.stop() }
         .onChange(of: phase, initial: true) { _, p in session.setForeground(p != .background) }
@@ -195,4 +207,64 @@ private struct StubScreen: View {
 #Preview {
     ContentView()
         .tint(.tardisBlue)
+}
+
+/// What the Lab, as a host, knows about LAB_FRIEND. Observable, so a rename or
+/// turning it off redraws the kit's open screens (the closures read it).
+@MainActor @Observable
+final class LabHostPeople {
+    var enabled = true
+    private(set) var renames = 0
+    func rename() { renames += 1 }
+
+    var nickname: String? {
+        guard let n = LabLaunch.nickname else { return nil }
+        return renames == 0 ? n : "\(n) \(renames + 1)"
+    }
+}
+
+/// Installs the Lab's host people: names only (as before) without
+/// LAB_HOST_PEOPLE, all of name, photo and presence with it, and nothing when
+/// it's turned off in Me.
+private struct LabHostPeopleModifier: ViewModifier {
+    let model: LabHostPeople
+
+    func body(content: Content) -> some View {
+        let friend = LabLaunch.friend
+        if !LabLaunch.hostPeople {
+            let nickname = LabLaunch.nickname
+            content.traxDisplayNames { id in id == friend ? nickname : nil }
+        } else {
+            content.traxHostPeople(TraxHostPeople(
+                name: { [model] id in model.enabled && id == friend ? model.nickname : nil },
+                avatar: { [model] id, size in
+                    guard model.enabled, id == friend else { return nil }
+                    return AnyView(LabHostPhoto(size: size))
+                },
+                presence: { [model] id in
+                    guard model.enabled, id == friend else { return nil }
+                    switch LabLaunch.presence {
+                    case "active": return .active
+                    case "background": return .background(lastSeen: Date().addingTimeInterval(-300))
+                    case "none": return nil
+                    default: return .lastSeen(Date().addingTimeInterval(-2 * 3600))
+                    }
+                }))
+        }
+    }
+}
+
+/// The Lab's stand-in for a host's photo: unmistakable, and findable by tests.
+private struct LabHostPhoto: View {
+    let size: CGFloat
+    var body: some View {
+        ZStack {
+            Color.purple
+            Image(systemName: "star.fill").font(.system(size: size * 0.45)).foregroundStyle(.white)
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityLabel("Host photo")
+        .accessibilityIdentifier("lab.host.avatar")
+    }
 }

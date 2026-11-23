@@ -30,6 +30,8 @@ final class TraxLabUITests: XCTestCase {
         if let friend { launch["LAB_FRIEND"] = friend; launch["LAB_NICKNAME"] = nickname }
         if let start = startTab { launch["LAB_START"] = start }
         if name.contains("WithoutTabBar") { launch["LAB_HIDE_TAB_BAR"] = "1" }
+        if let base = env["LAB_TRAX_BASE"] { launch["LAB_TRAX_BASE"] = base }
+        if name.contains("HostPeople") { launch["LAB_HOST_PEOPLE"] = "1"; launch["LAB_PRESENCE"] = "away" }
         app.launchEnvironment = launch
         // Location prompts would cover the hub; the test isn't about them.
         addUIInterruptionMonitor(withDescription: "location") { alert in
@@ -96,6 +98,56 @@ final class TraxLabUITests: XCTestCase {
                   "the hub's person detail has no share controls (not the shared card)")
         XCTAssertFalse(app.staticTexts["RECENT ACTIVITY"].exists, "the detail still has its own activity list")
         shot("hub-person-detail")
+    }
+
+    /// The host's people win in the hub's person detail: its name, the photo it
+    /// draws and the presence it knows (a line of its own, apart from the
+    /// location's "Updated"). A rename in the host redraws the open screen, and
+    /// turning the host off falls back to the directory's name and no presence.
+    func testHostPeopleOnTheHubDetail() throws {
+        guard friend != nil else { throw XCTSkip("set LAB_FRIEND") }
+        XCTAssert(app.maps.firstMatch.waitForExistence(timeout: 15), "the hub's map didn't load")
+        app.tap()
+        let row = app.descendants(matching: .any)
+            .containing(NSPredicate(format: "label CONTAINS %@", nickname)).firstMatch
+        XCTAssert(row.waitForExistence(timeout: 15), "no row for the friend under the host's name")
+        row.tap()
+        let photo = app.descendants(matching: .any)["lab.host.avatar"]
+        XCTAssert(photo.waitForExistence(timeout: 10), "the detail doesn't show the host's photo")
+        let presence = app.descendants(matching: .any)["person.presence"]
+        XCTAssert(presence.waitForExistence(timeout: 5), "no presence line")
+        XCTAssert(presence.label == "Last seen 2h ago", "presence reads \(presence.label)")
+        shot("host-people-detail")
+
+        // A rename in the host shows on the open screen.
+        app.tabBars.buttons["Me"].tap()
+        reachable(app.buttons["lab.host.rename"], "rename").tap()
+        app.tabBars.buttons["Trax"].tap()
+        XCTAssert(app.staticTexts["\(nickname) 2"].waitForExistence(timeout: 10), "the rename didn't reach the open detail")
+        shot("host-people-renamed")
+
+        // Host off: the directory's name, the directory's photo (none: initials),
+        // and no presence line.
+        app.tabBars.buttons["Me"].tap()
+        let toggle = reachable(app.switches["lab.host.toggle"], "host toggle")
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        app.tabBars.buttons["Trax"].tap()
+        XCTAssert(app.staticTexts["Directory Friend"].waitForExistence(timeout: 10), "no fallback to the directory's name")
+        XCTAssertFalse(app.descendants(matching: .any)["lab.host.avatar"].exists, "the host's photo stayed")
+        XCTAssertFalse(app.descendants(matching: .any)["person.presence"].exists, "presence stayed with the host off")
+        shot("host-people-off")
+    }
+
+    /// The conversation's person card carries the host's presence line too,
+    /// and the map marker draws the host's photo.
+    func testHostPeopleOnThePersonCard() throws {
+        guard friend != nil else { throw XCTSkip("set LAB_FRIEND") }
+        reachable(app.buttons["conversation.map"], "map link").tap()
+        XCTAssert(app.descendants(matching: .any)["lab.host.avatar"].waitForExistence(timeout: 15),
+                  "the map marker doesn't draw the host's photo")
+        let presence = reachable(app.descendants(matching: .any)["person.presence"], "presence line")
+        XCTAssert(presence.label == "Last seen 2h ago", "presence reads \(presence.label)")
+        shot("host-people-person-card")
     }
 
     /// The person map from a conversation: the card shows their status and my

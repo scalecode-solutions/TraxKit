@@ -53,6 +53,7 @@ struct TraxHubDetailContent: View {
                     Text(person.displayName).font(.system(.title2, weight: .bold))
                     Text([label, person.secondary].compactMap { $0 }.joined(separator: " · "))
                         .font(.system(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
+                    if !person.isSelf { TraxHostPresenceLine(personID: person.ownerId) }
                 }
                 Spacer(minLength: 0)
                 TraxBatteryPill(battery: person.battery)
