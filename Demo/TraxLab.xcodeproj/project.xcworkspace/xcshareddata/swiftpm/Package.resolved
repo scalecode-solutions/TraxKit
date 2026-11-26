@@ -1,5 +1,5 @@
 {
-  "originHash" : "d3910fbf74c70aaec4416194c5a89ef3f8435a4919f6ebe51d36bb28c49b5931",
+  "originHash" : "fb1cebfb15d69446c095db786b5f5cc4fbbcc3ab9eba5fdb96230edffec9cdab",
   "pins" : [
     {
       "identity" : "connect-swift",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/scalecode-solutions/MvAuth-iOS.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "161a230298acd45bb26bf2df0131816d8c4bf941"
+        "revision" : "ce07d9165a22e59d674cbe90350dd5bac705791a",
+        "version" : "0.1.0"
       }
     },
     {
